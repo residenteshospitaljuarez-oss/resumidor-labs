@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resumidor de laboratorios HJM</title>
+  <style>
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --card-2: #111827;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --border: #1e293b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --btn: #1f2937;
+      --btn-hover: #374151;
+      --ok: #16a34a;
+      --warn: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 1500px; margin: 0 auto; padding: 24px; }
+    .card {
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+    }
+    .header {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      gap: 16px; padding: 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    h1 { margin: 0; font-size: 2rem; line-height: 1.1; }
+    .subtitle {
+      margin-top: 10px; color: var(--muted); font-size: 0.95rem; max-width: 980px; line-height: 1.6;
+    }
+    .controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    label { color: var(--text); font-size: 0.9rem; }
+    select, button, textarea, input[type="file"] { font: inherit; }
+    select, input[type="file"] {
+      border-radius: 14px; border: 1px solid var(--border); background: var(--bg);
+      color: var(--text); padding: 10px 12px; outline: none;
+    }
+    input[type="file"] { max-width: 280px; }
+    button {
+      border: 0; border-radius: 16px; padding: 11px 16px; cursor: pointer;
+      color: var(--text); background: var(--btn); transition: 0.15s ease; font-weight: 600;
+    }
+    button:hover { background: var(--btn-hover); }
+    .primary { background: var(--accent); }
+    .primary:hover { background: var(--accent-hover); }
+    .success { background: var(--ok); }
+    .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; }
+    .pane { padding: 24px; }
+    .pane + .pane { border-left: 1px solid var(--border); }
+    .section-title { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; align-items: center; }
+    .section-title h2 { margin: 0; font-size: 1.1rem; }
+    .hint { color: var(--muted); font-size: 0.78rem; }
+    textarea {
+      width: 100%; min-height: 520px; resize: vertical; border-radius: 22px;
+      border: 1px solid var(--border); background: #020617; color: var(--text);
+      padding: 16px; line-height: 1.6; outline: none;
+    }
+    .output {
+      min-height: 260px; white-space: pre-wrap;
+      border-radius: 22px; border: 1px solid var(--border); background: #020617;
+      padding: 16px; line-height: 1.7; font-size: 0.95rem;
+    }
+    .stats {
+      margin-top: 12px; display: flex; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 0.84rem;
+    }
+    .preview, .notes, .rawbox {
+      margin-top: 16px; border-radius: 22px; border: 1px solid var(--border); background: #020617; padding: 16px;
+    }
+    .preview h3, .notes h3, .rawbox h3 { margin: 0 0 10px; font-size: 0.95rem; }
+    .preview-line {
+      padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #0b1220;
+      white-space: pre-wrap; line-height: 1.6;
+    }
+    .preview-line:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .chip {
+      padding: 7px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 0.78rem; color: var(--muted);
+      background: rgba(17, 24, 39, 0.7);
+    }
+    .status {
+      padding: 10px 12px; border-radius: 14px; background: rgba(37, 99, 235, 0.12);
+      border: 1px solid rgba(37, 99, 235, 0.25); color: #bfdbfe; font-size: 0.84rem;
+    }
+    .status.warn {
+      background: rgba(180, 83, 9, 0.12); border-color: rgba(180, 83, 9, 0.28); color: #fcd34d;
+    }
+    .tiny { font-size: 0.77rem; color: var(--muted); }
+    .row {
+      display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    }
+    @media (max-width: 1100px) {
+      .grid { grid-template-columns: 1fr; }
+      .pane + .pane { border-left: 0; border-top: 1px solid var(--border); }
+      textarea { min-height: 360px; }
+    }
+    strong { color: #fff; }
+    code { background: #111827; padding: 2px 6px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="header">
+        <div>
+          <h1>Resumidor de laboratorios HJM</h1>
+          <div class="subtitle">
+            Pega texto copiado del PDF o sube el PDF directo. La app intenta reconstruir el texto, ordenar por fecha y resumirlo con tu formato:
+            una línea por fecha, BH sin RBC/RDW/porcentajes, gasometrías al final solo con pH/PCO2/HCO3/Ca/Lac, y cultivos/citoquímicos hasta el final.
+          </div>
+        </div>
+
+        <div class="controls">
+          <label>Orden:
+            <select id="sortMode">
+              <option value="desc">Más reciente primero</option>
+              <option value="asc">Más antiguo primero</option>
+            </select>
+          </label>
+          <button id="sampleBtn">Cargar ejemplo HJM</button>
+          <button id="clearBtn">Limpiar</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <section class="pane">
+          <div class="section-title">
+            <h2>Entrada</h2>
+            <span class="hint">Texto pegado o extraído desde PDF</span>
+          </div>
+
+          <div class="row" style="margin-bottom:12px;">
+            <input id="pdfInput" type="file" accept=".pdf,.txt" />
+            <button id="pasteBtn">Pegar del portapapeles</button>
+            <button id="extractBtn" class="primary">Extraer PDF</button>
+          </div>
+
+          <div id="status" class="status">Listo. Puedes pegar texto o subir un PDF del laboratorio.</div>
+
+          <textarea id="inputText" placeholder="Pega aquí los laboratorios o carga un PDF..."></textarea>
+
+          <div class="chips">
+            <div class="chip">Compatible con copiar/pegar</div>
+            <div class="chip">Intento de lectura directa de PDF</div>
+            <div class="chip">Pensado para formatos HJM/SSA parecidos</div>
+          </div>
+        </section>
+
+        <section class="pane">
+          <div class="section-title">
+            <h2>Salida</h2>
+            <div class="row">
+              <button id="copyBtn" class="primary">Copiar resultado</button>
+            </div>
+          </div>
+
+          <div id="outputText" class="output"></div>
+
+          <div class="stats">
+            <div id="datesStat">0 fechas</div>
+            <div id="valuesStat">0 valores reconocidos</div>
+            <div id="linesStat">0 líneas fuente</div>
+          </div>
+
+          <div class="preview">
+            <h3>Vista previa</h3>
+            <div id="previewBox" class="tiny">Todavía no hay salida.</div>
+          </div>
+
+          <div class="notes">
+            <h3>Notas</h3>
+            <div class="tiny">
+              1) Los rangos de referencia son genéricos y solo sirven para marcar alterados.<br>
+              2) Si el PDF viene roto, algunas líneas pueden necesitar corrección manual.<br>
+              3) La lectura directa del PDF usa PDF.js; si la página está sin internet, esa función puede no cargar.
+            </div>
+          </div>
+
+          <div class="rawbox">
+            <h3>Texto reconstruido desde PDF</h3>
+            <textarea id="rawExtractedText" style="min-height:180px;" placeholder="Aquí aparecerá el texto reconstruido del PDF"></textarea>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/5.4.149/pdf.min.mjs";
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/5.4.149/pdf.worker.min.mjs";
+
+    const TEST_DEFS = [
+      { key: "leu", label: "Leu", pattern: "leucocitos?|wbc|leu", ref: [4, 10.5], section: "main" },
+      { key: "hb", label: "Hb", pattern: "hemoglobina|\\bhb\\b|hgb", ref: [12, 16], section: "main" },
+      { key: "hto", label: "Hto", pattern: "hematocrito|\\bhto\\b|hct", ref: [36, 46], section: "main" },
+      { key: "pla", label: "Pla", pattern: "plaquetas?|plt|platelets?", ref: [150, 450], section: "main" },
+
+      { key: "glu", label: "Glu", pattern: "glucosa|\\bglu\\b", ref: [70, 100], section: "main" },
+      { key: "urea", label: "Urea", pattern: "\\burea\\b", ref: [15, 45], section: "main" },
+      { key: "bun", label: "BUN", pattern: "\\bbun\\b|nitrogeno ureico", ref: [7, 20], section: "main" },
+      { key: "cr", label: "Cr", pattern: "creatinina(?: en suero)?|\\bcr\\b", ref: [0.6, 1.2], section: "main" },
+      { key: "na", label: "Na", pattern: "\\bna\\b|sodio", ref: [135, 145], section: "main" },
+      { key: "k", label: "K", pattern: "\\bk\\b|potasio", ref: [3.5, 5.1], section: "main" },
+      { key: "cl", label: "Cl", pattern: "\\bcl\\b|cloro", ref: [98, 107], section: "main" },
+      { key: "ca", label: "Ca", pattern: "calcio total|\\bca\\b(?!\\+)|calcio", ref: [8.5, 10.5], section: "main" },
+      { key: "p", label: "P", pattern: "fosforo|\\bp\\b", ref: [2.5, 4.5], section: "main" },
+      { key: "mg", label: "Mg", pattern: "magnesio|\\bmg\\b", ref: [1.7, 2.4], section: "main" },
+      { key: "alb", label: "Alb", pattern: "albumina|\\balb\\b", ref: [3.5, 5], section: "main" },
+      { key: "bt", label: "BT", pattern: "bilirrubina total|\\bbt\\b", ref: [0.2, 1.2], section: "main" },
+      { key: "bd", label: "BD", pattern: "bilirrubina directa|\\bbd\\b", ref: [0, 0.3], section: "main" },
+      { key: "bi", label: "BI", pattern: "bilirrubina indirecta|\\bbi\\b", ref: [0.2, 0.9], section: "main" },
+      { key: "ast", label: "AST", pattern: "\\bast\\b|tgo", ref: [0, 40], section: "main" },
+      { key: "alt", label: "ALT", pattern: "\\balt\\b|tgp", ref: [0, 41], section: "main" },
+      { key: "alp", label: "FA", pattern: "fosfatasa alcalina|\\bfa\\b|alp", ref: [40, 130], section: "main" },
+      { key: "ldh", label: "LDH", pattern: "\\bldh\\b|deshidrogenasa lactica", ref: [120, 246], section: "main" },
+      { key: "amylase", label: "Amilasa", pattern: "amilasa", ref: [28, 100], section: "main" },
+      { key: "lipase", label: "Lipasa", pattern: "lipasa", ref: [13, 60], section: "main" },
+
+      { key: "tp", label: "TP", pattern: "\\btp\\b|tiempo de protrombina|protrombina", ref: [10, 14], section: "main" },
+      { key: "tt", label: "TTPa", pattern: "tt?a?p?|tiempo de tromboplastina|tpt|aptt", ref: [25, 36], section: "main" },
+      { key: "inr", label: "INR", pattern: "\\binr\\b", ref: [0.8, 1.2], section: "main" },
+      { key: "pcr", label: "PCR", pattern: "proteina c reactiva|\\bpcr\\b|crp", ref: [0, 0.5], section: "main" },
+      { key: "pct", label: "PCT", pattern: "procalcitonina|\\bpct\\b", ref: [0, 0.5], section: "main" },
+
+      { key: "ph", label: "pH", pattern: "\\bph\\b", ref: [7.35, 7.45], section: "gas" },
+      { key: "pco2", label: "PCO2", pattern: "pco2|pco₂", ref: [35, 45], section: "gas" },
+      { key: "hco3", label: "HCO3", pattern: "hco3|hco₃|bicarbonato", ref: [22, 26], section: "gas" },
+      { key: "caion", label: "Ca", pattern: "calcio ionizado|ca\\+\\+|ca\\+|ica", ref: [1.12, 1.32], section: "gas" },
+      { key: "lac", label: "Lac", pattern: "lactato|\\blac\\b", ref: [0.5, 2], section: "gas" },
+    ];
+
+    const MAIN_ORDER = [
+      "leu", "hb", "hto", "pla",
+      "glu", "urea", "bun", "cr", "na", "k", "cl", "ca", "p", "mg", "alb",
+      "bt", "bd", "bi", "ast", "alt", "alp", "ldh", "amylase", "lipase",
+      "tp", "tt", "inr", "pcr", "pct"
+    ];
+
+    const GAS_ORDER = ["ph", "pco2", "hco3", "caion", "lac"];
+
+    const CULTURE_RE = /(hemocultivo|urocultivo|coprocultivo|cultivo|citoquim|citoquím|gram|baciloscopia|liquido pleural|líquido pleural|liquido peritoneal|líquido peritoneal|ascitis|lcr|cefalorraquideo|cefalorraquídeo|frotis|kohn|baar|hongos|directo)/i;
+    const DATE_RE = /\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})\b/g;
+    const HEADER_NOISE_RE = [
+      /REPORTE IMPRESO POR/i,
+      /FECHA DE IMPRESION/i,
+      /SECRETARIA DE SALUD/i,
+      /HOSPITAL JUAREZ DE MEXICO/i,
+      /LABORATORIO CLINICO CENTRAL/i,
+      /COMPROBANTE DE RESULTADOS/i,
+      /RESPONSABLE DEL AREA/i,
+      /JEFE DE LABORATORIO/i,
+      /P[aá]gina \d+ de \d+/i,
+      /^PUESTO:?$/i,
+      /^SALA:?$/i,
+      /^CAMA:?$/i,
+      /^NOMBRE:?$/i,
+      /^EXPEDIENTE:?$/i,
+      /^SEXO:?$/i,
+      /^EDAD:?$/i,
+      /^OBS$/i,
+      /^SERVICIO ESP:?$/i,
+      /^FOLIO:?$/i,
+      /^PRUEBA$/i,
+      /^PARAMETRO RESULTADO$/i,
+      /^VALOR DE REFERENCIA$/i,
+      /^SEXO EDAD$/i
+    ];
+
+    const HJM_SAMPLE = `REPORTE IMPRESO POR:
+FECHA DE IMPRESION: 22-mar.-2026
+SECRETARIA DE SALUD
+HOSPITAL JUAREZ DE MEXICO
+LABORATORIO CLINICO CENTRAL
+BIOQUIMICA CLINICA
+*PERFIL ELECTROLITOS SERICOS 21/03/2026 02:31:00a. m.
+CLORO 105 meq/L 98.00 - 109.00
+POTASIO 3.69 meq/L 3.50 - 5.50
+SODIO 139 meq/L 132.00 - 146.00
+*PERFIL QUIMICA 3 21/03/2026 02:31:00a. m.
+CREATININA EN SUERO 3.64 mg/dl 0.50 - 1.30 *
+GLUCOSA 150 mg/dl 70.00 - 110.00 *
+NITROGENO UREICO 76 mg/dl 9.00 - 23.00 *
+UREA 163 mg/dl 10.00 - 50.00 *
+HEMATOLOGIA
+BIOMETRIA HEMATICA 21/03/2026 02:25:00a. m.
+WBC 10.85 10^3/ul 5.20 - 12.40
+RBC 3.16 10^6/ul 4.20 - 6.10 *
+HGB 9.2 g/dL 12.00 - 18.00 *
+HCT 28.3 % 37.00 - 52.00 *
+RDW 18.0 % 11.50 - 14.50 *
+PLT 287 10^3/ul 130.00 - 400.00`;
+
+    const $ = (id) => document.getElementById(id);
+
+    const ui = {
+      inputText: $("inputText"),
+      outputText: $("outputText"),
+      previewBox: $("previewBox"),
+      rawExtractedText: $("rawExtractedText"),
+      status: $("status"),
+      sortMode: $("sortMode"),
+      pdfInput: $("pdfInput"),
+      copyBtn: $("copyBtn"),
+      sampleBtn: $("sampleBtn"),
+      clearBtn: $("clearBtn"),
+      extractBtn: $("extractBtn"),
+      pasteBtn: $("pasteBtn"),
+      datesStat: $("datesStat"),
+      valuesStat: $("valuesStat"),
+      linesStat: $("linesStat")
+    };
+
+    function setStatus(message, type = "ok") {
+      ui.status.textContent = message;
+      ui.status.className = "status" + (type === "warn" ? " warn" : "");
+    }
+
+    function normalizeText(text) {
+      return String(text || "")
+        .replace(/\r/g, "\n")
+        .replace(/\u00a0/g, " ")
+        .replace(/[ \t]+/g, " ")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+
+    function stripAccents(text) {
+      return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function isHeaderNoise(line) {
+      return HEADER_NOISE_RE.some((re) => re.test(line.trim()));
+    }
+
+    function cleanHospitalNoise(text) {
+      const lines = normalizeText(text).split("\n").map((line) => line.trim()).filter(Boolean);
+      return lines.filter((line) => !isHeaderNoise(line)).join("\n");
+    }
+
+    function parseNumber(token) {
+      if (!token) return null;
+      const clean = String(token).replace(/,/g, ".").replace(/[^0-9.<>-]/g, "");
+      const num = parseFloat(clean.replace(/[<>]/g, ""));
+      return Number.isFinite(num) ? num : null;
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function parseDateToken(token) {
+      if (!token) return null;
+      const raw = token.replace(/-/g, "/");
+      const parts = raw.split("/").map((x) => x.trim());
+      if (parts.length !== 3) return null;
+
+      let day, month, year;
+      if (parts[0].length === 4) {
+        year = Number(parts[0]); month = Number(parts[1]); day = Number(parts[2]);
+      } else {
+        day = Number(parts[0]); month = Number(parts[1]); year = Number(parts[2]);
+        if (year < 100) year += year >= 70 ? 1900 : 2000;
+      }
+
+      if (!day || !month || !year) return null;
+      const stamp = new Date(year, month - 1, day).getTime();
+      if (Number.isNaN(stamp)) return null;
+
+      return { raw: token, stamp, year, month, day, display: `${pad2(day)}/${pad2(month)}/${String(year).slice(-2)}` };
+    }
+
+    function detectDate(line) {
+      const match = line.match(DATE_RE);
+      if (!match?.length) return null;
+      return parseDateToken(match[0]);
+    }
+
+    function detectAbnormal(value, flag, ref) {
+      const normalizedFlag = (flag || "").toUpperCase();
+      if (["H", "HIGH", "ALTO", "↑", "*"].includes(normalizedFlag)) return true;
+      if (["L", "LOW", "BAJO", "↓"].includes(normalizedFlag)) return true;
+      if (!Number.isFinite(value) || !ref || ref.length !== 2) return false;
+      return value < ref[0] || value > ref[1];
+    }
+
+    function pickValueFromSegment(segment) {
+      if (!segment) return null;
+      const candidates = Array.from(segment.matchAll(/[<>]?\d+(?:[.,]\d+)?/g)).map((m) => m[0]);
+      if (!candidates.length) return null;
+
+      if (/^\s*\(?\s*\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?\s*\)?/.test(segment) && candidates.length >= 3) {
+        return candidates[2];
+      }
+      return candidates[0];
+    }
+
+    function extractValueFromLine(line, def) {
+      const aliasRe = new RegExp(`(?:^|[^A-Za-z0-9])(?:${def.pattern})(?:[^A-Za-z0-9]|$)`, "i");
+      const aliasMatch = line.match(aliasRe);
+      if (!aliasMatch) return null;
+
+      const startIndex = aliasMatch.index ?? 0;
+      const afterAlias = line.slice(startIndex + aliasMatch[0].length);
+
+      let workingSegment = afterAlias;
+      const startsWithReferenceRange = /^\s*[\[(]?\s*\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?/.test(workingSegment);
+      if (startsWithReferenceRange) {
+        const closing = Math.max(workingSegment.indexOf(")"), workingSegment.indexOf("]"));
+        if (closing >= 0) workingSegment = workingSegment.slice(closing + 1);
+      }
+
+      let token = pickValueFromSegment(workingSegment);
+      if (!token) token = pickValueFromSegment(afterAlias);
+      if (!token) return null;
+
+      const explicitFlagMatch = afterAlias.match(new RegExp(`${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(H|L|HIGH|LOW|ALTO|BAJO|↑|↓|\\*)\\b?`, "i"));
+      const hasAsteriskFlag = /\*\s*$/.test(line.trim()) || /\s\*\s/.test(line);
+      const inferredFlag = explicitFlagMatch?.[1] || (hasAsteriskFlag ? "*" : (/↑|ALTO|HIGH/i.test(line) ? "H" : /↓|BAJO|LOW/i.test(line) ? "L" : ""));
+      const value = parseNumber(token);
+      if (value === null) return null;
+
+      return { key: def.key, label: def.label, value, raw: token.replace(/,/g, "."), abnormal: detectAbnormal(value, inferredFlag, def.ref), section: def.section };
+    }
+
+    function splitIntoBlocks(raw) {
+      const lines = normalizeText(raw).split("\n").map((line) => line.trim()).filter(Boolean);
+      const blocks = [];
+      let current = { date: null, lines: [] };
+
+      for (const line of lines) {
+        const date = detectDate(line);
+        if (date) {
+          if (current.lines.length) blocks.push(current);
+          current = { date, lines: [line] };
+        } else {
+          current.lines.push(line);
+        }
+      }
+
+      if (current.lines.length) blocks.push(current);
+      return blocks.length ? blocks : [{ date: null, lines }];
+    }
+
+    function uniq(arr) {
+      return Array.from(new Set(arr.filter(Boolean)));
+    }
+
+    function extractCultures(lines) {
+      return uniq(lines.filter((line) => CULTURE_RE.test(stripAccents(line.toLowerCase()))).map((line) => line.replace(/\s+/g, " ").trim()));
+    }
+
+    function formatEntry(entry) {
+      return `${entry.label} ${entry.abnormal ? `**${entry.raw}**` : entry.raw}`;
+    }
+
+    function buildSummary(rawText, sortMode) {
+      const blocks = splitIntoBlocks(rawText);
+      const merged = new Map();
+      let detectedItems = 0;
+      let totalSourceLines = 0;
+
+      for (const block of blocks) {
+        const dateKey = block.date?.display || "Sin fecha";
+        const bucket = merged.get(dateKey) || { date: block.date, main: {}, gas: {}, cultures: [], sourceLines: [] };
+        const normalizedLines = block.lines.map((line) => stripAccents(line));
+        totalSourceLines += block.lines.length;
+
+        for (const normalizedLine of normalizedLines) {
+          for (const def of TEST_DEFS) {
+            const extracted = extractValueFromLine(normalizedLine, def);
+            if (!extracted) continue;
+            if (def.section === "gas") bucket.gas[def.key] = extracted;
+            else bucket.main[def.key] = extracted;
+          }
+        }
+
+        detectedItems += Object.keys(bucket.main).length + Object.keys(bucket.gas).length;
+        bucket.cultures = uniq([...bucket.cultures, ...extractCultures(block.lines)]);
+        bucket.sourceLines = uniq([...bucket.sourceLines, ...block.lines]);
+        merged.set(dateKey, bucket);
+      }
+
+      const rows = Array.from(merged.values()).sort((a, b) => {
+        if (!a.date && !b.date) return 0;
+        if (!a.date) return 1;
+        if (!b.date) return -1;
+        return sortMode === "asc" ? a.date.stamp - b.date.stamp : b.date.stamp - a.date.stamp;
+      });
+
+      const outputLines = rows.map((row) => {
+        const mainParts = MAIN_ORDER.map((key) => row.main[key]).filter(Boolean).map(formatEntry);
+        const gasParts = GAS_ORDER.map((key) => row.gas[key]).filter(Boolean).map(formatEntry);
+        const parts = [];
+        if (mainParts.length) parts.push(mainParts.join(", "));
+        if (gasParts.length) parts.push(`Gas: ${gasParts.join(", ")}`);
+        if (row.cultures.length) parts.push(`Cult/CQ: ${row.cultures.join(" | ")}`);
+        return `${row.date?.display || "Sin fecha"}: ${parts.join(", ") || "No se detectaron laboratorios"}`;
+      });
+
+      return { text: outputLines.join("\n"), rows, totalDates: rows.length, detectedItems, totalSourceLines };
+    }
+
+    function renderPreview(text) {
+      if (!text.trim()) {
+        ui.previewBox.innerHTML = '<div class="tiny">Todavía no hay salida.</div>';
+        return;
+      }
+
+      const lines = text.split("\n").map((line) => line.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>"));
+      ui.previewBox.innerHTML = lines.map((line) => `<div class="preview-line">${line}</div>`).join("");
+    }
+
+    function updateOutput() {
+      const cleaned = cleanHospitalNoise(ui.inputText.value);
+      const result = buildSummary(cleaned, ui.sortMode.value);
+
+      ui.outputText.textContent = result.text;
+      renderPreview(result.text);
+      ui.datesStat.textContent = `${result.totalDates} fechas`;
+      ui.valuesStat.textContent = `${result.detectedItems} valores reconocidos`;
+      ui.linesStat.textContent = `${result.totalSourceLines} líneas fuente`;
+    }
+
+    async function reconstructPdfText(file) {
+      const buffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: buffer });
+      const pdf = await loadingTask.promise;
+      const pages = [];
+
+      for (let p = 1; p <= pdf.numPages; p += 1) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const items = content.items
+          .map((item) => ({
+            str: item.str || "",
+            x: item.transform?.[4] || 0,
+            y: item.transform?.[5] || 0
+          }))
+          .filter((item) => item.str && item.str.trim());
+
+        items.sort((a, b) => {
+          const yDiff = b.y - a.y;
+          if (Math.abs(yDiff) > 2) return yDiff;
+          return a.x - b.x;
+        });
+
+        const lines = [];
+        let current = [];
+        let currentY = null;
+
+        for (const item of items) {
+          if (currentY === null || Math.abs(item.y - currentY) <= 2) {
+            current.push(item);
+            currentY = currentY === null ? item.y : currentY;
+          } else {
+            current.sort((a, b) => a.x - b.x);
+            lines.push(current.map((x) => x.str).join(" ").replace(/\s+/g, " ").trim());
+            current = [item];
+            currentY = item.y;
+          }
+        }
+
+        if (current.length) {
+          current.sort((a, b) => a.x - b.x);
+          lines.push(current.map((x) => x.str).join(" ").replace(/\s+/g, " ").trim());
+        }
+
+        const cleanedLines = lines
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .filter((line, index, arr) => !(index > 0 && line === arr[index - 1]));
+
+        pages.push(cleanedLines.join("\n"));
+      }
+
+      return pages.join("\n\n");
+    }
+
+    async function handleExtractPdf() {
+      const file = ui.pdfInput.files?.[0];
+      if (!file) {
+        setStatus("Primero selecciona un archivo PDF o TXT.", "warn");
+        return;
+      }
+
+      if (file.name.toLowerCase().endsWith(".txt")) {
+        const text = await file.text();
+        ui.rawExtractedText.value = text;
+        ui.inputText.value = text;
+        updateOutput();
+        setStatus("TXT cargado. Ya quedó listo para resumir.");
+        return;
+      }
+
+      setStatus("Extrayendo texto del PDF...");
+      ui.extractBtn.disabled = true;
+
+      try {
+        const rawPdfText = await reconstructPdfText(file);
+        ui.rawExtractedText.value = rawPdfText;
+        ui.inputText.value = rawPdfText;
+        updateOutput();
+        setStatus("PDF leído. Revisa el texto reconstruido y el resumen.");
+      } catch (error) {
+        console.error(error);
+        setStatus("No pude leer ese PDF. Prueba con copiar/pegar el texto o vuelve a cargarlo.", "warn");
+      } finally {
+        ui.extractBtn.disabled = false;
+      }
+    }
+
+    async function handlePaste() {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text) {
+          setStatus("El portapapeles está vacío.", "warn");
+          return;
+        }
+        ui.inputText.value = text;
+        updateOutput();
+        setStatus("Texto pegado desde el portapapeles.");
+      } catch {
+        setStatus("Tu navegador bloqueó el portapapeles. Pega manualmente con Ctrl+V.", "warn");
+      }
+    }
+
+    async function handleCopy() {
+      const text = ui.outputText.textContent.trim();
+      if (!text) {
+        setStatus("No hay nada que copiar.", "warn");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus("Resultado copiado.");
+      } catch {
+        setStatus("No pude copiar automáticamente. Copia el texto manualmente.", "warn");
+      }
+    }
+
+    ui.inputText.addEventListener("input", updateOutput);
+    ui.sortMode.addEventListener("change", updateOutput);
+    ui.extractBtn.addEventListener("click", handleExtractPdf);
+    ui.pasteBtn.addEventListener("click", handlePaste);
+    ui.copyBtn.addEventListener("click", handleCopy);
+
+    ui.sampleBtn.addEventListener("click", () => {
+      ui.inputText.value = HJM_SAMPLE;
+      ui.rawExtractedText.value = HJM_SAMPLE;
+      updateOutput();
+      setStatus("Ejemplo HJM cargado.");
+    });
+
+    ui.clearBtn.addEventListener("click", () => {
+      ui.inputText.value = "";
+      ui.rawExtractedText.value = "";
+      ui.pdfInput.value = "";
+      updateOutput();
+      setStatus("Campos limpiados.");
+    });
+
+    ui.outputText.textContent = "";
+    updateOutput();
+  </script>
+</body>
+</html>
